@@ -1,46 +1,34 @@
-/* Local-only ATD source reader. No copied ATD book content in this file. */
+/* ATD source viewer. User-supplied book text is never embedded in this public script. */
 (function(){
 "use strict";
-let sources=null;
-const t=(a,b)=>state.lang==="ar"?b:a;
-const style=document.createElement("style");
-style.textContent=".private-atd{background:#f8fbff;border:1px solid #c9d8ec;border-radius:14px;padding:18px;margin:16px 0;color:#193754}.private-atd button{cursor:pointer;padding:9px 12px;background:#fff;border:1px solid #a8bfd9;border-radius:9px}.private-atd details{background:white;border:1px solid #dde7f1;border-radius:9px;margin:9px 0;padding:12px}.private-atd pre{font-family:inherit;white-space:pre-wrap;overflow-wrap:anywhere;max-height:480px;overflow:auto;line-height:1.7;direction:ltr;text-align:left}.private-atd .hint{font-size:13px;color:#5c687a}";
-document.head.appendChild(style);
-function node(tag,txt,cls){const n=document.createElement(tag);if(txt!==undefined)n.textContent=txt;if(cls)n.className=cls;return n;}
-function originalDocs(id){return (sources?.manifest||[]).filter(s=>s.competency_id===id&&s.verification==="verified_number"&&typeof sources.texts[s.filename]==="string");}
-function appendDoc(container,s){const details=node("details");details.appendChild(node("summary",String(s.skill_id)+" — "+String(s.skill_title||s.filename)));details.appendChild(node("p",s.filename+" · SHA-256 "+String(s.sha256||""),"hint"));const pre=node("pre",sources.texts[s.filename]);details.appendChild(pre);container.appendChild(details);}
-function paint(){
- const root=document.getElementById("body");if(!root||!["material","review"].includes(state.view))return;
- root.querySelector(".private-atd")?.remove();
- const mod=DATA.modules.find(m=>m.id===state.current);if(!mod)return;
- const panel=node("section",undefined,"private-atd");
- panel.appendChild(node("h2",t("Original book text · Private","النص الحرفي من الكتاب · خاص")));
- panel.appendChild(node("p",t("Load your private ATD source pack from your device. Text stays in this tab's memory and is never uploaded to the academy or GitHub.","حمّل ملف المصادر الخاص من جهازك. النص يبقى في ذاكرة هذه الصفحة ولا يُرفع إلى الأكاديمية أو GitHub."),"hint"));
- const button=node("button",t("Load private source pack (.json)","تحميل ملف المصادر الخاص (.json)"));
- const input=node("input");input.type="file";input.accept=".json,application/json";input.hidden=true;
- button.onclick=()=>input.click();
- input.onchange=async()=>{try{const f=input.files?.[0];if(!f)return;const p=JSON.parse(await f.text());if(p.format!=="atd-private-pack-v1"||!Array.isArray(p.manifest)||typeof p.texts!=="object"||!p.texts)throw Error("Invalid private source pack");sources=p;paint();}catch(err){alert(t("Source import failed: ","فشل استيراد المصدر: ")+err.message);}};
- panel.append(button,input);
- if(!sources){panel.appendChild(node("p",t("Select ATD_private_source_pack.json from the private package. The existing academy material remains available.","اختر ATD_private_source_pack.json من الحزمة الخاصة. يبقى المحتوى التعليمي المعتاد متاحاً."),"hint"));root.prepend(panel);return;}
- const docs=originalDocs(mod.id);
- if(state.view==="material"){
- panel.appendChild(node("p",t("Verified original skill texts: ","عدد نصوص المهارات المؤكدة: ")+docs.length));
- for(const item of docs)appendDoc(panel,item);
- if(!docs.length)panel.appendChild(node("p",t("No verified original book passage available for this competency.","لا يوجد نص حرفي مؤكّد متوفر لهذه القدرة."),"hint"));
- }else{
- const a=state.attempts[mod.id+":diagnostic"],b=state.attempts[mod.id+":mastery"];
- const missed=[...new Set([...(a?.missed||[]),...(b?.missed||[])])];
- const questions=[...getQs(mod,"diagnostic"),...getQs(mod,"mastery")];
- const targets=new Set(missed.map(id=>questions.find(q=>q.id===id)?.target).filter(Boolean).map(String));
- const matched=docs.filter(s=>targets.has(s.skill_id)||[...targets].some(id=>id.startsWith(s.skill_id+".")));
- panel.appendChild(node("p",t("Missed items: ","عدد الأخطاء: ")+missed.length+" · "+t("Exact skill matches: ","مطابقات المهارة الدقيقة: ")+matched.length));
- for(const item of matched)appendDoc(panel,item);
- if(missed.length&&!matched.length)panel.appendChild(node("p",t("No exact numbered skill match for these gaps; check Full Material. Unmatched passages are not guessed.","لا توجد مطابقة رقمية مؤكدة للفجوات؛ راجع Full Material. لا نخمّن ارتباط النصوص."),"hint"));
- if(!missed.length)panel.appendChild(node("p",t("Complete a diagnostic or mastery check for a targeted review.","أكمل اختبار التشخيص أو الإتقان لإنشاء مراجعة مستهدفة."),"hint"));
- }
- root.prepend(panel);
-}
-const previous=render;render=function(){const x=previous.apply(this,arguments);paint();return x;};
-if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",paint);else paint();
-window.ATDPrivateSourceBridge={isLoaded:()=>!!sources,clear:()=>{sources=null;paint();}};
+const tr=(en,ar)=>state.lang==="ar"?ar:en;
+const css=document.createElement("style");
+css.textContent=".private-atd{background:#f7faff;border:1px solid #c6d8eb;border-radius:15px;padding:18px;margin:18px 0}.private-atd details{background:#fff;padding:12px;border-radius:8px;border:1px solid #d7e2ef;margin:9px 0}.private-atd pre{white-space:pre-wrap;overflow-wrap:anywhere;font-family:inherit;line-height:1.7;max-height:540px;overflow:auto;text-align:left;direction:ltr}.private-atd input{max-width:100%;padding:9px;border:1px solid #aac0d8;border-radius:7px;margin:4px 6px 6px 0}.private-atd button{border:1px solid #8aa9c7;background:#eaf2ff;padding:9px 13px;border-radius:8px;cursor:pointer}.private-atd .notice{font-size:13px;color:#53687d;margin:10px 0}.private-atd .error{color:#a51e25}.private-atd label{display:block;margin:10px 0 3px;font-weight:600}";
+document.head.append(css);
+const n=(tag,text)=>{const e=document.createElement(tag);if(text!==undefined)e.textContent=String(text);return e};
+function addDoc(panel,s,p){const details=n("details");details.appendChild(n("summary",s.skill_id+" — "+s.skill_title));details.appendChild(n("p",s.filename+" · SHA-256 "+s.sha256));const pre=n("pre",p.texts[s.filename]);details.appendChild(pre);panel.appendChild(details)}
+function docs(p,id){return p.manifest.filter(s=>s.competency_id===id&&s.verification==="verified_number"&&typeof p.texts[s.filename]==="string")}
+function form(panel,mode){const v=window.ATDPrivateVault,group=n("div"),pass=n("input");pass.type="password";pass.placeholder=tr("Private decryption passphrase (12+ characters)","كلمة فك التشفير الخاصة (12 حرفاً فأكثر)");pass.autocomplete="off";pass.style.minWidth="min(340px,100%)";
+const file=n("input"),confirm=n("input");file.type="file";file.accept=".json,application/json";confirm.type="password";confirm.placeholder=tr("Repeat passphrase","تأكيد كلمة السر");confirm.autocomplete="off";const btn=n("button",mode==="import"?tr("Encrypt & save to my account","تشفير وحفظ في حسابي"):tr("Unlock original book text","فتح النصوص الأصلية"));btn.type="button";
+if(mode==="import"){group.appendChild(n("label",tr("Select the source pack once","اختر ملف مصادر ATD مرة واحدة")));group.appendChild(file)}
+group.appendChild(n("label",mode==="import"?tr("Choose your private passphrase","اختر كلمة سر خاصة"):tr("Enter your private passphrase","أدخل كلمة السر الخاصة")));
+group.appendChild(pass);if(mode==="import")group.appendChild(confirm);group.appendChild(btn);
+btn.onclick=async()=>{try{btn.disabled=true;if(!v)throw Error("Private vault is not ready.");if(mode==="import"){const f=file.files?.[0];if(!f)throw Error("Select ATD_private_source_pack.json");if(f.size>5000000)throw Error("Source pack is too large.");if(pass.value!==confirm.value)throw Error("Passphrase confirmation does not match.");await v.store(JSON.parse(await f.text()),pass.value);}else await v.unlock(pass.value);pass.value="";confirm.value="";paint();}catch(e){alert((e.message||String(e))+"\n"+tr("Your source file has not been published.","لم يتم نشر ملف المصدر."));paint()}finally{btn.disabled=false}};
+panel.appendChild(group)}
+function paint(){const root=document.getElementById("body");if(!root||!["material","review"].includes(state.view))return;root.querySelector(".private-atd")?.remove();const m=DATA.modules.find(x=>x.id===state.current);if(!m)return;
+const panel=n("section");panel.className="private-atd";panel.appendChild(n("h2",tr("Original ATD Book · Private account","النص الأصلي من ATD · حساب خاص")));const v=window.ATDPrivateVault,st=v?.status()||{signedIn:false,hasBackup:false},p=v?.current();
+if(!st.signedIn){panel.appendChild(n("p",tr("Sign in to your Academy account to access your private text. The book is not hosted in public site files.","سجّل دخولك إلى حساب الأكاديمية لعرض نصوصك الخاصة. الكتاب غير موجود في ملفات الموقع العامة.")));root.prepend(panel);return;}
+if(st.error){const e=n("p",st.error);e.className="error";panel.appendChild(e)}
+if(st.busy)panel.appendChild(n("p",tr("Securing your book data…","جارٍ حماية بيانات الكتاب…")));
+if(!p){if(st.hasBackup){panel.appendChild(n("p",tr("Your encrypted book is already saved in your account. Unlock it with your private passphrase.","نسختك المشفّرة محفوظة بالفعل في حسابك. أدخل كلمة السر الخاصة لفتحها.")));form(panel,"unlock");const d=n("details");d.appendChild(n("summary",tr("Replace saved book pack","استبدال حزمة الكتاب المحفوظة")));form(d,"import");panel.appendChild(d);}
+else{panel.appendChild(n("p",tr("First-time setup: select the private source pack and set a 12+ character passphrase. The original text is encrypted on your device before upload. Keep the passphrase safe; it cannot be recovered.","الإعداد لأول مرة: اختر حزمة المصدر الخاصة وحدد كلمة سر من 12 حرفاً أو أكثر. يتم تشفير النص في جهازك قبل رفعه. احتفظ بكلمة السر لأنها غير قابلة للاسترجاع.")));form(panel,"import");}
+root.prepend(panel);return;}
+const lock=n("button",tr("Lock book text","قفل النصوص"));lock.onclick=()=>v.clear();panel.appendChild(lock);
+const list=docs(p,m.id);
+if(state.view==="material"){panel.appendChild(n("p",tr("Verified source sections in this competency: ","عدد المقاطع الأصلية المؤكدة ضمن هذه القدرة: ")+list.length));const focus=String(state.focus||"");const prioritized=focus?list.filter(s=>s.skill_id===focus||focus.startsWith(s.skill_id+".")):list;
+for(const s of prioritized)addDoc(panel,s,p);if(!prioritized.length)panel.appendChild(n("p",tr("No verified verbatim text for this skill in your uploaded sources.","لا يوجد نص حرفي مؤكد لهذه المهارة ضمن المصادر المرفوعة.")));}
+else{const d=state.attempts[m.id+":diagnostic"],a=state.attempts[m.id+":mastery"];const missed=[...new Set([...(d?.missed||[]),...(a?.missed||[])])];const qs=[...getQs(m,"diagnostic"),...getQs(m,"mastery")];const targets=new Set(missed.map(id=>qs.find(q=>q.id===id)?.target).filter(Boolean).map(String));const selected=list.filter(s=>targets.has(s.skill_id)||[...targets].some(x=>x.startsWith(s.skill_id+".")));
+panel.appendChild(n("p",tr("Linked original source passages for your assessed gaps: ","النصوص الأصلية المرتبطة بفجواتك: ")+selected.length));for(const s of selected)addDoc(panel,s,p);if(!selected.length)panel.appendChild(n("p",missed.length?tr("No exact verified Skill ID match. The original text is available in Full Material.","لا يوجد تطابق مؤكد لرقم المهارة. النصوص الأصلية متاحة في Full Material."):tr("Take Diagnostic or Mastery Check to identify your learning gaps.","أكمل Diagnostic أو Mastery Check لتحديد فجوات التعلم.")));}
+root.prepend(panel)}
+const old=render;render=function(){const r=old.apply(this,arguments);paint();return r};window.addEventListener("atd-private-changed",paint);document.readyState==="loading"?document.addEventListener("DOMContentLoaded",paint):paint();
 })();
